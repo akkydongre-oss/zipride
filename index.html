@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6c900">
+  <title>ZipRide — Bike taxi, auto &amp; cabs</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #171717;
+      background: #e9e9e7;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --yellow: #f6c900;
+      --ink: #171717;
+      --muted: #777;
+      --line: #ececec;
+    }
+
+    * { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100vh; margin: 0; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { position: relative; width: 100%; height: 100vh; height: 100dvh; min-height: 620px; overflow: hidden; background: #e9eee5; }
+    .map { position: absolute; z-index: 0; inset: 0; overflow: hidden; background: #e8eee4; }
+    .leaflet-container { width: 100%; height: 100%; font: inherit; }
+    .leaflet-control-attribution { font-size: 9px !important; }
+    .availability-badge { position: absolute; z-index: 1; right: 27px; bottom: 31px; padding: 10px 12px; border: 1px solid #fff; border-radius: 12px; background: #fffffff0; box-shadow: 0 3px 14px #15151520; color: #333; font-size: 10px; font-weight: 750; }
+    .availability-badge::before { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #edac22; content: ""; }
+    .location-suggestions { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; left: 0; display: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 8px 24px #1112; }
+    .location-suggestions.visible { display: block; }
+    .location-suggestion { display: block; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid #f1f1f1; background: #fff; cursor: pointer; text-align: left; }
+    .location-suggestion:last-child { border-bottom: 0; }
+    .location-suggestion:hover, .location-suggestion:focus-visible { background: #fff9db; }
+    .suggestion-name { display: block; overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .suggestion-address { display: block; overflow: hidden; margin-top: 3px; color: #777; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .map-pin { display: grid; width: 36px; height: 36px; place-items: center; border: 3px solid white; border-radius: 50% 50% 50% 5px; background: var(--yellow); box-shadow: 0 2px 8px #1115; font-size: 17px; transform: rotate(-45deg); }
+    .map-pin span { transform: rotate(45deg); }
+    .map-pin.destination { border-radius: 50%; background: #202020; color: white; }
+    .driver-pin { display: grid; width: 29px; height: 29px; place-items: center; border: 2px solid white; border-radius: 50%; background: white; box-shadow: 0 2px 8px #1114; font-size: 15px; }
+    .topbar { position: absolute; z-index: 3; top: 20px; right: 24px; left: 24px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+    .topbar > * { pointer-events: auto; }
+    .brand { display: flex; gap: 9px; align-items: center; padding: 11px 15px 11px 11px; border: 1px solid #ffffffa8; border-radius: 15px; background: #fff; box-shadow: 0 4px 18px #17200c1c; color: var(--ink); text-decoration: none; }
+    .brand-mark { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; background: var(--yellow); font-size: 19px; font-weight: 900; }
+    .brand-name { font-size: 17px; font-weight: 900; letter-spacing: -1px; }
+    .top-actions { display: flex; gap: 9px; align-items: center; }
+    .location-button, .icon-button { min-height: 46px; border: 1px solid #ffffffa8; background: #fff; box-shadow: 0 4px 18px #17200c1c; cursor: pointer; }
+    .location-button { display: flex; gap: 9px; align-items: center; padding: 0 14px; border-radius: 14px; font-size: 12px; font-weight: 750; }
+    .location-pin { color: #e5ae00; font-size: 17px; }
+    .location-meta { display: grid; gap: 2px; text-align: left; }
+    .location-kicker { color: #777; font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+    .icon-button { display: grid; width: 46px; place-items: center; border-radius: 14px; font-size: 18px; }
+    .locate { position: absolute; z-index: 2; right: 27px; bottom: 31px; width: 45px; height: 45px; border: 0; border-radius: 15px; background: white; box-shadow: 0 3px 14px #15151524; cursor: pointer; font-size: 19px; }
+    .booking-sheet { position: absolute; z-index: 2; top: 50%; left: max(24px, calc((100% - 1300px) / 2)); width: min(420px, calc(100% - 48px)); max-height: calc(100% - 118px); overflow-y: auto; border: 1px solid #ffffffc7; border-radius: 24px; background: #fff; box-shadow: 0 18px 55px #14141426; transform: translateY(-45%); scrollbar-width: thin; }
+    .sheet-content { padding: 21px 21px 0; }
+    .sheet-handle { display: none; }
+    .sheet-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+    .eyebrow { margin: 0 0 5px; color: #777; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 24px; line-height: 1.15; letter-spacing: -.8px; }
+    .promo { display: flex; gap: 6px; align-items: center; margin-top: 4px; padding: 7px 9px; border-radius: 9px; background: #fff8d9; color: #665500; font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .route { position: relative; display: grid; gap: 9px; }
+    .route::before { position: absolute; top: 23px; bottom: 23px; left: 18px; border-left: 1px dashed #aaa; content: ""; }
+    .route-field { position: relative; display: flex; min-height: 49px; align-items: center; gap: 12px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fafafa; }
+    .route-field:focus-within { border-color: #c9a500; background: #fff; }
+    .route-icon { z-index: 1; display: grid; width: 14px; height: 14px; flex: 0 0 14px; place-items: center; border: 2px solid #303030; border-radius: 50%; background: white; }
+    .route-icon.destination { width: 12px; height: 12px; flex-basis: 12px; margin: 1px; border: 0; border-radius: 3px; background: var(--yellow); }
+    .route-field input { width: 100%; min-width: 0; padding: 12px 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; font-weight: 650; }
+    .route-field input::placeholder { color: #898989; font-weight: 450; }
+    .gps-label { padding: 5px 0 5px 5px; border: 0; background: transparent; color: #8a8a8a; cursor: pointer; font-size: 10px; white-space: nowrap; }
+    .recent { display: flex; gap: 7px; overflow-x: auto; margin: 11px 0 17px; padding-bottom: 2px; scrollbar-width: none; }
+    .recent::-webkit-scrollbar { display: none; }
+    .recent-place { display: inline-flex; flex: 0 0 auto; gap: 5px; align-items: center; padding: 7px 10px; border: 1px solid #ededed; border-radius: 20px; background: #fff; color: #555; cursor: pointer; font-size: 10px; font-weight: 600; }
+    .recent-place:hover { border-color: #d3b000; background: #fffdf2; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 9px; }
+    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 800; }
+    .section-heading span { color: #777; font-size: 10px; }
+    .rides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ride { position: relative; min-width: 0; padding: 10px 8px 9px; border: 1.5px solid #ededed; border-radius: 13px; background: white; text-align: left; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    .ride:hover { transform: translateY(-1px); }
+    .ride.selected { border-color: #242424; background: #fffbed; }
+    .ride.selected::after { position: absolute; top: -5px; right: -4px; width: 11px; height: 11px; border: 2px solid white; border-radius: 50%; background: var(--yellow); content: ""; }
+    .ride-main { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+    .ride-art { font-size: 23px; line-height: 1; }
+    .ride-fare { font-size: 12px; font-weight: 850; }
+    .ride-name { display: block; margin-top: 8px; font-size: 11px; font-weight: 800; }
+    .ride-time { display: block; margin-top: 2px; color: #777; font-size: 9px; }
+    .book-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 12px; }
+    .payment-button { display: flex; min-width: 112px; flex-direction: column; gap: 2px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 11px; background: white; cursor: pointer; }
+    .payment-label { color: #888; font-size: 9px; }
+    .payment-value { font-size: 11px; font-weight: 750; }
+    .book { min-height: 46px; flex: 1; border: 0; border-radius: 11px; background: var(--yellow); cursor: pointer; font-size: 13px; font-weight: 850; transition: background .15s, transform .15s; }
+    .book:hover { transform: translateY(-1px); background: #ffd927; }
+    .book:focus-visible, button:focus-visible { outline: 3px solid #4a3b00; outline-offset: 2px; }
+    .notice { min-height: 16px; margin: -4px 0 10px; color: #397248; font-size: 10px; line-height: 1.4; text-align: center; }
+    .bottom-nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 9px max(11px, env(safe-area-inset-bottom)); border-top: 1px solid #f0f0f0; background: #fff; }
+    .nav-item { display: grid; gap: 4px; justify-items: center; border: 0; background: transparent; color: #858585; cursor: pointer; font-size: 9px; font-weight: 650; }
+    .nav-item.active { color: #171717; }
+    .nav-icon { font-size: 17px; line-height: 1; }
+    @media (max-width: 600px) {
+      .app { min-height: 600px; }
+      .topbar { top: max(15px, env(safe-area-inset-top)); right: 15px; left: 15px; }
+      .brand { gap: 7px; padding: 8px 11px 8px 8px; border-radius: 13px; }
+      .brand-mark { width: 27px; height: 27px; }
+      .brand-name { font-size: 15px; }
+      .location-button { min-height: 43px; padding: 0 11px; }
+      .icon-button { width: 43px; min-height: 43px; }
+      .booking-sheet { top: auto; right: 0; bottom: 0; left: 0; width: 100%; max-height: 76%; padding-bottom: env(safe-area-inset-bottom); border-right: 0; border-bottom: 0; border-left: 0; border-radius: 23px 23px 0 0; transform: none; }
+      .sheet-handle { display: block; width: 36px; height: 4px; margin: 9px auto 0; border-radius: 4px; background: #d8d8d8; }
+      .sheet-content { padding: 14px 17px 0; }
+      .sheet-heading { margin-bottom: 13px; }
+      h1 { font-size: 22px; }
+      .promo { padding: 6px 8px; font-size: 9px; }
+      .route-field { min-height: 46px; }
+      .recent { margin: 9px 0 14px; }
+      .ride { padding: 9px 7px 8px; }
+      .ride-art { font-size: 21px; }
+      .ride-name { margin-top: 6px; }
+      .book-row { margin: 12px 0 8px; }
+      .locate { right: 17px; bottom: calc(76% + 17px); width: 42px; height: 42px; }
+      .availability-badge { right: 16px; bottom: calc(76% + 17px); }
+      .leaflet-control-attribution { font-size: 8px !important; }
+    }
+    @media (max-width: 360px) {
+      .topbar { right: 10px; left: 10px; }
+      .location-button { gap: 6px; padding: 0 8px; }
+      .sheet-content { padding-right: 13px; padding-left: 13px; }
+      .rides { gap: 6px; }
+      .ride-fare { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="map" id="map" role="application" aria-label="Live street map"></div>
+    <div class="availability-badge" id="availabilityBadge">Demo availability loading</div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="ZipRide home">
+        <span class="brand-mark" aria-hidden="true">↗</span><span class="brand-name">zipride</span>
+      </a>
+      <div class="top-actions">
+        <button class="location-button" id="locationButton" type="button" aria-label="Center map on pickup">
+          <span class="location-pin" aria-hidden="true">⌖</span>
+          <span class="location-meta"><span class="location-kicker">Your location</span><span id="cityName">Bengaluru</span></span>
+        </button>
+        <button class="icon-button" id="profileButton" type="button" aria-label="Profile">☻</button>
+      </div>
+    </header>
+    <button class="locate" id="locateButton" type="button" aria-label="Locate me">◎</button>
+    <section class="booking-sheet" aria-labelledby="pageTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-content">
+        <div class="sheet-heading">
+          <div><p class="eyebrow">Your city ride</p><h1 id="pageTitle">Where to?</h1></div>
+          <span class="promo" aria-label="Quick pickup">⚡ Quick pickup</span>
+        </div>
+        <div class="route">
+          <label class="route-field">
+            <span class="route-icon" aria-hidden="true"></span>
+            <input id="pickup" type="text" value="Indiranagar, Bengaluru" aria-label="Pickup location" autocomplete="off">
+            <button class="gps-label" id="gpsButton" type="button" aria-label="Use my current location">GPS</button>
+          </label>
+          <label class="route-field">
+            <span class="route-icon destination" aria-hidden="true"></span>
+            <input id="destination" type="text" placeholder="Enter destination" aria-label="Destination" autocomplete="off">
+          </label>
+          <div class="location-suggestions" id="locationSuggestions" role="listbox" aria-label="Location suggestions"></div>
+        </div>
+        <div class="recent" aria-label="Popular destinations">
+          <button class="recent-place" type="button" data-place="MG Road, Bengaluru"><span aria-hidden="true">◷</span> MG Road</button>
+          <button class="recent-place" type="button" data-place="Kempegowda International Airport"><span aria-hidden="true">✈</span> Airport</button>
+          <button class="recent-place" type="button" data-place="Koramangala, Bengaluru"><span aria-hidden="true">◷</span> Koramangala</button>
+        </div>
+        <div class="section-heading"><h2>Choose your ride</h2><span id="routeMeta">Live route · sample fares</span></div>
+        <div class="rides" role="group" aria-label="Ride type">
+          <button class="ride selected" type="button" data-ride="Bike" data-base="20" data-per-km="9" aria-pressed="true">
+            <span class="ride-main"><span class="ride-art" aria-hidden="true">🏍️</span><span class="ride-fare">—</span></span>
+            <span class="ride-name">Bike Taxi</span><span class="ride-time">ETA after route</span>
+          </button>
+          <button class="ride" type="button" data-ride="Auto" data-base="30" data-per-km="15" aria-pressed="false">
+            <span class="ride-main"><span class="ride-art" aria-hidden="true">🛺</span><span class="ride-fare">—</span></span>
+            <span class="ride-name">Auto</span><span class="ride-time">ETA after route</span>
+          </button>
+          <button class="ride" type="button" data-ride="Cab" data-base="50" data-per-km="20" aria-pressed="false">
+            <span class="ride-main"><span class="ride-art" aria-hidden="true">🚕</span><span class="ride-fare">—</span></span>
+            <span class="ride-name">Cab</span><span class="ride-time">ETA after route</span>
+          </button>
+        </div>
+        <div class="book-row">
+          <button class="payment-button" id="paymentButton" type="button" aria-label="Change payment method">
+            <span class="payment-label">PAYMENT</span><span class="payment-value" id="paymentValue">💵 Cash⌄</span>
+          </button>
+          <button class="book" id="bookButton" type="button">Get live estimate</button>
+        </div>
+        <p class="notice" id="notice" role="status" aria-live="polite"></p>
+      </div>
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button class="nav-item active" type="button" data-page="Home"><span class="nav-icon" aria-hidden="true">⌂</span>Home</button>
+        <button class="nav-item" type="button" data-page="My rides"><span class="nav-icon" aria-hidden="true">▤</span>My rides</button>
+        <button class="nav-item" type="button" data-page="Help"><span class="nav-icon" aria-hidden="true">?</span>Help</button>
+      </nav>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const pickup = document.querySelector("#pickup");
+    const destination = document.querySelector("#destination");
+    const bookButton = document.querySelector("#bookButton");
+    const notice = document.querySelector("#notice");
+    const suggestions = document.querySelector("#locationSuggestions");
+    const routeMeta = document.querySelector("#routeMeta");
+    const rides = [...document.querySelectorAll(".ride")];
+    const initialPoint = { lat: 12.9784, lon: 77.6408, label: pickup.value };
+    const map = L.map("map", { zoomControl: false }).setView([initialPoint.lat, initialPoint.lon], 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const tripLayer = L.layerGroup().addTo(map);
+    const driverLayer = L.layerGroup().addTo(map);
+    let pickupPoint = initialPoint;
+    let destinationPoint = null;
+    let tripRoute = null;
+    let selectedRide = rides[0];
+    let paymentMethod = "Cash";
+    let isSearching = false;
+    let isLoadingRoute = false;
+    let searchTimer;
+    let searchId = 0;
+
+    function setNotice(message) {
+      notice.textContent = message;
+    }
+
+    function locationName(feature) {
+      const properties = feature.properties;
+      const primary = properties.name || properties.street || properties.locality || properties.city;
+      const area = properties.city || properties.locality || properties.district;
+      return [primary, area, properties.state].filter((value, index, values) => value && values.indexOf(value) === index).slice(0, 2).join(", ");
+    }
+
+    function featurePoint(feature) {
+      const [lon, lat] = feature.geometry.coordinates;
+      return { lat, lon, label: locationName(feature) };
+    }
+
+    async function fetchJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+      return response.json();
+    }
+
+    async function searchLocations(query) {
+      const params = new URLSearchParams({ q: query, limit: "5", lat: "12.97", lon: "77.64", lang: "en" });
+      const data = await fetchJson(`https://photon.komoot.io/api/?${params}`);
+      return data.features;
+    }
+
+    function hideSuggestions() {
+      suggestions.classList.remove("visible");
+      suggestions.replaceChildren();
+    }
+
+    function showSuggestions(features, input, id) {
+      if (!features.length) {
+        suggestions.innerHTML = '<div class="location-suggestion"><span class="suggestion-name">No matching places</span><span class="suggestion-address">Try a nearby landmark or area</span></div>';
+        suggestions.classList.add("visible");
+        return;
+      }
+      suggestions.replaceChildren(...features.map((feature) => {
+        const point = featurePoint(feature);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "location-suggestion";
+        button.setAttribute("role", "option");
+        const name = document.createElement("span");
+        name.className = "suggestion-name";
+        name.textContent = point.label || "Unnamed place";
+        const address = document.createElement("span");
+        address.className = "suggestion-address";
+        address.textContent = [feature.properties.district, feature.properties.state].filter(Boolean).join(", ");
+        button.append(name, address);
+        button.addEventListener("mousedown", (event) => event.preventDefault());
+        button.addEventListener("click", () => {
+          if (id !== searchId) return;
+          input.value = point.label;
+          if (input === pickup) pickupPoint = point;
+          else destinationPoint = point;
+          hideSuggestions();
+          tripRoute = null;
+          clearTrip();
+          setNotice("");
+          if (pickupPoint && destinationPoint) calculateRoute();
+        });
+        return button;
+      }));
+      suggestions.classList.add("visible");
+    }
+
+    function clearTrip() {
+      tripLayer.clearLayers();
+      routeMeta.textContent = "Live route · sample fares";
+      rides.forEach((ride) => {
+        ride.dataset.price = "";
+        ride.querySelector(".ride-fare").textContent = "—";
+        ride.querySelector(".ride-time").textContent = "Route estimate";
+      });
+      updateBooking();
+    }
+
+    function updateBooking() {
+      if (isLoadingRoute) {
+        bookButton.textContent = "Finding route…";
+        return;
+      }
+      if (isSearching) {
+        bookButton.textContent = "Cancel demo request";
+        return;
+      }
+      if (!tripRoute) {
+        bookButton.textContent = "Get live estimate";
+        return;
+      }
+      bookButton.textContent = `Request ${selectedRide.dataset.ride} · ${selectedRide.dataset.price}`;
+    }
+
+    function makeIcon(className, content) {
+      return L.divIcon({ className: "", html: `<span class="${className}" aria-hidden="true">${content}</span>`, iconSize: [36, 36], iconAnchor: [18, 30] });
+    }
+
+    function updateDemoAvailability() {
+      driverLayer.clearLayers();
+      const count = 4 + Math.floor(Math.random() * 5);
+      const badge = document.querySelector("#availabilityBadge");
+      badge.textContent = `${count} nearby riders · demo`;
+      for (let index = 0; index < Math.min(count, 5); index += 1) {
+        const latOffset = (Math.random() - 0.5) * 0.012;
+        const lonOffset = (Math.random() - 0.5) * 0.014;
+        L.marker([pickupPoint.lat + latOffset, pickupPoint.lon + lonOffset], {
+          icon: makeIcon("driver-pin", index % 2 ? "🛺" : "🏍️"),
+          keyboard: false
+        }).addTo(driverLayer);
+      }
+    }
+
+    function calculateFares(distanceKm) {
+      rides.forEach((ride) => {
+        const estimate = Math.round((Number(ride.dataset.base) + distanceKm * Number(ride.dataset.perKm)) / 5) * 5;
+        ride.dataset.price = `₹${estimate}`;
+        ride.querySelector(".ride-fare").textContent = `₹${estimate}`;
+        const tripMinutes = Math.max(5, Math.round(distanceKm * (ride.dataset.ride === "Bike" ? 3.2 : 3.8)));
+        ride.querySelector(".ride-time").textContent = `~${tripMinutes} min trip`;
+      });
+      routeMeta.textContent = `${distanceKm.toFixed(1)} km · sample fares`;
+      updateBooking();
+    }
+
+    async function resolveLocation(input, currentPoint) {
+      if (currentPoint && currentPoint.query === input.value.trim()) return currentPoint;
+      const matches = await searchLocations(input.value.trim());
+      if (!matches.length) throw new Error(`Could not find “${input.value.trim()}”. Choose a suggested result.`);
+      const point = featurePoint(matches[0]);
+      input.value = point.label;
+      return { ...point, query: point.label };
+    }
+
+    async function calculateRoute() {
+      if (!pickup.value.trim() || !destination.value.trim() || isLoadingRoute) return;
+      isLoadingRoute = true;
+      updateBooking();
+      setNotice("Getting road route and fare estimates…");
+      try {
+        pickupPoint = await resolveLocation(pickup, pickupPoint);
+        destinationPoint = await resolveLocation(destination, destinationPoint);
+        const coordinates = `${pickupPoint.lon},${pickupPoint.lat};${destinationPoint.lon},${destinationPoint.lat}`;
+        const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${coordinates}?overview=full&geometries=geojson&steps=false`);
+        if (route.code !== "Ok" || !route.routes?.length) throw new Error("No road route found between these places.");
+        tripRoute = route.routes[0];
+        tripLayer.clearLayers();
+        L.geoJSON(tripRoute.geometry, { style: { color: "#292929", weight: 5, opacity: 0.88 } }).addTo(tripLayer);
+        L.marker([pickupPoint.lat, pickupPoint.lon], { icon: makeIcon("map-pin", "<span>⌖</span>"), keyboard: false }).addTo(tripLayer);
+        L.marker([destinationPoint.lat, destinationPoint.lon], { icon: makeIcon("map-pin destination", "<span>•</span>"), keyboard: false }).addTo(tripLayer);
+        const sheetHeight = document.querySelector(".booking-sheet").getBoundingClientRect().height;
+        const mobile = window.matchMedia("(max-width: 600px)").matches;
+        const paddingTopLeft = mobile ? [24, 76] : [460, 45];
+        const paddingBottomRight = mobile ? [24, sheetHeight + 24] : [36, 36];
+        map.fitBounds(L.geoJSON(tripRoute.geometry).getBounds().pad(0.08), {
+          maxZoom: 15,
+          paddingTopLeft,
+          paddingBottomRight
+        });
+        calculateFares(tripRoute.distance / 1000);
+        updateDemoAvailability();
+        setNotice("Route loaded. Fares use sample rates and are estimates, not Rapido quotes.");
+      } catch (error) {
+        console.error("Could not calculate the trip route.", error);
+        tripRoute = null;
+        clearTrip();
+        setNotice(`Could not load live route: ${error.message}`);
+      } finally {
+        isLoadingRoute = false;
+        updateBooking();
+      }
+    }
+
+    function scheduleLocationSearch(input) {
+      const id = ++searchId;
+      clearTimeout(searchTimer);
+      const query = input.value.trim();
+      if (query.length < 3) {
+        hideSuggestions();
+        return;
+      }
+      searchTimer = setTimeout(async () => {
+        try {
+          const features = await searchLocations(query);
+          if (id === searchId) showSuggestions(features, input, id);
+        } catch (error) {
+          if (id === searchId) {
+            hideSuggestions();
+            setNotice(`Location search unavailable: ${error.message}`);
+          }
+        }
+      }, 350);
+    }
+
+    [pickup, destination].forEach((input) => {
+      input.addEventListener("input", () => {
+        if (input === pickup) pickupPoint = null;
+        else destinationPoint = null;
+        tripRoute = null;
+        clearTrip();
+        scheduleLocationSearch(input);
+      });
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hideSuggestions();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const firstSuggestion = suggestions.querySelector(".location-suggestion[role='option']");
+          if (firstSuggestion) firstSuggestion.click();
+          else calculateRoute();
+        }
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".route")) hideSuggestions();
+    });
+
+    document.querySelectorAll(".recent-place").forEach((button) => {
+      button.addEventListener("click", async () => {
+        destination.value = button.dataset.place;
+        destinationPoint = null;
+        hideSuggestions();
+        await calculateRoute();
+      });
+    });
+
+    rides.forEach((ride) => ride.addEventListener("click", () => {
+      if (isSearching || isLoadingRoute) return;
+      selectedRide = ride;
+      rides.forEach((option) => {
+        const active = option === ride;
+        option.classList.toggle("selected", active);
+        option.setAttribute("aria-pressed", String(active));
+      });
+      updateBooking();
+    }));
+
+    bookButton.addEventListener("click", async () => {
+      if (isSearching) {
+        isSearching = false;
+        updateBooking();
+        setNotice("Demo ride request cancelled. No driver was contacted.");
+        return;
+      }
+      if (!tripRoute) {
+        if (!destination.value.trim()) {
+          setNotice("Enter a destination to get a live route and estimate.");
+          destination.focus();
+          return;
+        }
+        await calculateRoute();
+        return;
+      }
+      isSearching = true;
+      updateBooking();
+      setNotice(`Demo request: ${selectedRide.dataset.ride} · ${pickup.value} to ${destination.value}. No real driver was contacted.`);
+    });
+
+    document.querySelector("#paymentButton").addEventListener("click", () => {
+      paymentMethod = paymentMethod === "Cash" ? "UPI" : "Cash";
+      document.querySelector("#paymentValue").textContent = paymentMethod === "Cash" ? "💵 Cash⌄" : "📱 UPI⌄";
+    });
+
+    async function useCurrentLocation() {
+      if (!navigator.geolocation) {
+        setNotice("This browser does not support location access.");
+        return;
+      }
+      setNotice("Waiting for location permission…");
+      navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+        pickupPoint = { lat: coords.latitude, lon: coords.longitude };
+        map.setView([pickupPoint.lat, pickupPoint.lon], 15);
+        try {
+          const params = new URLSearchParams({ lat: String(pickupPoint.lat), lon: String(pickupPoint.lon), lang: "en" });
+          const result = await fetchJson(`https://photon.komoot.io/reverse?${params}`);
+          if (result.features.length) {
+            pickupPoint.label = locationName(result.features[0]);
+            pickupPoint.query = pickupPoint.label;
+            pickup.value = pickupPoint.label;
+          } else {
+            pickup.value = `${pickupPoint.lat.toFixed(5)}, ${pickupPoint.lon.toFixed(5)}`;
+          }
+          tripRoute = null;
+          clearTrip();
+          updateDemoAvailability();
+          setNotice("Pickup updated from your device location.");
+        } catch (error) {
+          setNotice(`Location found, but address lookup failed: ${error.message}`);
+        }
+      }, (error) => {
+        setNotice(`Could not get your location: ${error.message}`);
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+
+    document.querySelector("#gpsButton").addEventListener("click", useCurrentLocation);
+    document.querySelector("#locateButton").addEventListener("click", () => map.setView([pickupPoint.lat, pickupPoint.lon], 15));
+    document.querySelector("#locationButton").addEventListener("click", () => map.setView([pickupPoint.lat, pickupPoint.lon], 15));
+    document.querySelector("#profileButton").addEventListener("click", () => {
+      setNotice("Guest demo profile. Sign-in is not connected.");
+    });
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        document.querySelectorAll(".nav-item").forEach((navItem) => navItem.classList.toggle("active", navItem === item));
+        if (item.dataset.page !== "Home") setNotice(`${item.dataset.page} is a demo screen.`);
+        else setNotice("");
+      });
+    });
+
+    updateDemoAvailability();
+    setInterval(updateDemoAvailability, 30000);
+  </script>
+</body>
+</html>
