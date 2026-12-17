@@ -87,10 +87,36 @@
     .book:hover { transform: translateY(-1px); background: #ffd927; }
     .book:focus-visible, button:focus-visible { outline: 3px solid #4a3b00; outline-offset: 2px; }
     .notice { min-height: 16px; margin: -4px 0 10px; color: #397248; font-size: 10px; line-height: 1.4; text-align: center; }
-    .bottom-nav { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 9px max(11px, env(safe-area-inset-bottom)); border-top: 1px solid #f0f0f0; background: #fff; }
+    .bottom-nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 9px max(11px, env(safe-area-inset-bottom)); border-top: 1px solid #f0f0f0; background: #fff; }
     .nav-item { display: grid; gap: 4px; justify-items: center; border: 0; background: transparent; color: #858585; cursor: pointer; font-size: 9px; font-weight: 650; }
     .nav-item.active { color: #171717; }
     .nav-icon { font-size: 17px; line-height: 1; }
+    .driver-panel { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; padding: 24px; background: #1119; }
+    .driver-panel[hidden] { display: none; }
+    .driver-card { width: min(460px, 100%); max-height: calc(100% - 32px); overflow-y: auto; padding: 22px; border: 1px solid #ffffffc7; border-radius: 21px; background: white; box-shadow: 0 18px 55px #14141435; }
+    .driver-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .driver-panel-heading h2 { margin: 0; font-size: 23px; letter-spacing: -.7px; }
+    .driver-close { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font-size: 18px; }
+    .driver-intro, .driver-disclosure { color: #666; font-size: 12px; line-height: 1.55; }
+    .driver-disclosure { padding: 10px 11px; border-radius: 10px; background: #fff8df; color: #594900; }
+    .driver-backend-note { margin: 12px 0; padding: 11px 12px; border: 1px solid #f0d98a; border-radius: 11px; background: #fff9e6; color: #574600; font-size: 11px; line-height: 1.5; }
+    .driver-form { display: grid; gap: 11px; margin-top: 15px; }
+    .driver-form[hidden] { display: none; }
+    .driver-form label { display: grid; gap: 5px; font-size: 11px; font-weight: 750; }
+    .driver-form input { width: 100%; min-height: 43px; padding: 10px 12px; border: 1px solid #e8e8e8; border-radius: 10px; outline: 0; background: #fafafa; font-size: 13px; font-weight: 500; }
+    .driver-form input:focus { border-color: #c9a500; background: #fff; }
+    .driver-form button, .driver-online-button, .driver-offline-button { min-height: 45px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--yellow); cursor: pointer; font-size: 12px; font-weight: 850; }
+    .driver-form button:disabled, .driver-online-button:disabled { cursor: not-allowed; opacity: .55; }
+    .driver-link { margin-top: 12px; padding: 5px 0; border: 0; background: transparent; color: #514100; cursor: pointer; font-size: 11px; font-weight: 750; text-decoration: underline; }
+    .driver-dashboard[hidden], .driver-link[hidden] { display: none; }
+    .driver-dashboard { margin-top: 12px; }
+    .driver-account { margin: 0 0 6px; font-size: 13px; font-weight: 800; }
+    .driver-state { margin: 0; color: #666; font-size: 11px; line-height: 1.5; }
+    .driver-dashboard .driver-disclosure { margin: 12px 0; }
+    .driver-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .driver-offline-button { border: 1px solid #ddd; background: white; }
+    .driver-offline-button:disabled { cursor: not-allowed; opacity: .45; }
+    .driver-message { min-height: 18px; margin: 10px 0 0; color: #397248; font-size: 11px; line-height: 1.45; }
     @media (max-width: 600px) {
       .app { min-height: 600px; }
       .topbar { top: max(15px, env(safe-area-inset-top)); right: 15px; left: 15px; }
@@ -114,6 +140,8 @@
       .locate { right: 17px; bottom: calc(76% + 17px); width: 42px; height: 42px; }
       .availability-badge { right: 16px; bottom: calc(76% + 17px); }
       .leaflet-control-attribution { font-size: 8px !important; }
+      .driver-panel { align-items: end; padding: 8px; }
+      .driver-card { max-height: 96%; padding: 19px 16px; border-radius: 21px 21px 15px 15px; }
     }
     @media (max-width: 360px) {
       .topbar { right: 10px; left: 10px; }
@@ -127,7 +155,7 @@
 <body>
   <main class="app">
     <div class="map" id="map" role="application" aria-label="Live street map"></div>
-    <div class="availability-badge" id="availabilityBadge">Demo availability loading</div>
+    <div class="availability-badge" id="availabilityBadge">Checking auto availability…</div>
     <header class="topbar">
       <a class="brand" href="#" aria-label="ZipRide home">
         <span class="brand-mark" aria-hidden="true">↗</span><span class="brand-name">zipride</span>
@@ -191,10 +219,50 @@
         <button class="nav-item active" type="button" data-page="Home"><span class="nav-icon" aria-hidden="true">⌂</span>Home</button>
         <button class="nav-item" type="button" data-page="My rides"><span class="nav-icon" aria-hidden="true">▤</span>My rides</button>
         <button class="nav-item" type="button" data-page="Help"><span class="nav-icon" aria-hidden="true">?</span>Help</button>
+        <button class="nav-item" type="button" data-page="Drive"><span class="nav-icon" aria-hidden="true">🛺</span>Drive</button>
       </nav>
+    </section>
+    <section class="driver-panel" id="driverPanel" role="dialog" aria-modal="true" aria-labelledby="driverTitle" hidden>
+      <div class="driver-card">
+        <div class="driver-panel-heading">
+          <div><p class="eyebrow">Auto drivers</p><h2 id="driverTitle">Drive with ZipRide</h2></div>
+          <button class="driver-close" id="closeDriverPanel" type="button" aria-label="Close driver panel">×</button>
+        </div>
+        <p class="driver-intro">Register your auto and choose when to share its approximate live location with riders.</p>
+        <p class="driver-backend-note" id="driverBackendNote" hidden></p>
+        <form class="driver-form" id="driverRegistrationForm">
+          <label>Driver name<input name="full_name" type="text" autocomplete="name" maxlength="80" required></label>
+          <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label>Phone number<input name="phone" type="tel" autocomplete="tel" inputmode="tel" pattern="[0-9+() -]{8,24}" maxlength="24" required></label>
+          <label>Auto registration number<input name="auto_registration" type="text" autocomplete="off" maxlength="24" required></label>
+          <label>Service area<input name="service_area" type="text" placeholder="Indiranagar, Bengaluru" maxlength="100" required></label>
+          <p class="driver-disclosure">Instant sign-up does not verify a driver, phone, or vehicle. Your phone and registration number stay private. While online, your first name, service area, and approximate location (~100 m) are visible to anyone on the public map. Go offline to remove your location.</p>
+          <button type="submit">Register as an auto driver</button>
+        </form>
+        <form class="driver-form" id="driverLoginForm" hidden>
+          <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Sign in</button>
+        </form>
+        <button class="driver-link" id="driverAuthToggle" type="button">Already registered? Sign in</button>
+        <div class="driver-dashboard" id="driverDashboard" hidden>
+          <p class="driver-account" id="driverAccountName"></p>
+          <p class="driver-state" id="driverState">You are offline.</p>
+          <p class="driver-disclosure">Your location is rounded to about 100 m before upload. It is shown only while online and deleted when you go offline; old locations expire automatically.</p>
+          <div class="driver-controls">
+            <button class="driver-online-button" id="goOnlineButton" type="button">Go online</button>
+            <button class="driver-offline-button" id="goOfflineButton" type="button" disabled>Go offline</button>
+          </div>
+          <button class="driver-link" id="driverSignOutButton" type="button">Sign out</button>
+        </div>
+        <p class="driver-message" id="driverMessage" role="status" aria-live="polite"></p>
+      </div>
     </section>
   </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-config.js"></script>
   <script>
     const pickup = document.querySelector("#pickup");
     const destination = document.querySelector("#destination");
@@ -210,6 +278,21 @@
     }).addTo(map);
     const tripLayer = L.layerGroup().addTo(map);
     const driverLayer = L.layerGroup().addTo(map);
+    const availabilityBadge = document.querySelector("#availabilityBadge");
+    const driverPanel = document.querySelector("#driverPanel");
+    const driverBackendNote = document.querySelector("#driverBackendNote");
+    const driverRegistrationForm = document.querySelector("#driverRegistrationForm");
+    const driverLoginForm = document.querySelector("#driverLoginForm");
+    const driverDashboard = document.querySelector("#driverDashboard");
+    const driverAuthToggle = document.querySelector("#driverAuthToggle");
+    const driverMessage = document.querySelector("#driverMessage");
+    const driverState = document.querySelector("#driverState");
+    const goOnlineButton = document.querySelector("#goOnlineButton");
+    const goOfflineButton = document.querySelector("#goOfflineButton");
+    const supabaseConfig = window.ZIPRIDE_SUPABASE || {};
+    const supabaseClient = window.supabase && supabaseConfig.url && supabaseConfig.anonKey
+      ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
+      : null;
     let pickupPoint = initialPoint;
     let destinationPoint = null;
     let tripRoute = null;
@@ -218,6 +301,18 @@
     let isSearching = false;
     let isLoadingRoute = false;
     let lastGeocodeRequest = 0;
+    let currentDriverSession = null;
+    let currentDriverProfile = null;
+    let locationWatchId = null;
+    let locationHeartbeatId = null;
+    let latestDriverPosition = null;
+    let locationWriteInProgress = false;
+    let pendingLocationWrite = null;
+    let locationSharingEnabled = false;
+    let lastLocationCell = "";
+    let lastLocationWriteAt = 0;
+    let showingDriverLogin = false;
+    let driverChannel = null;
     const geocodeCache = new Map();
 
     function setNotice(message) {
@@ -303,19 +398,54 @@
       return L.divIcon({ className: "", html: `<span class="${className}" aria-hidden="true">${content}</span>`, iconSize: [36, 36], iconAnchor: [18, 30] });
     }
 
-    function updateDemoAvailability() {
+    function renderLiveDrivers(drivers) {
       driverLayer.clearLayers();
-      const count = 4 + Math.floor(Math.random() * 5);
-      const badge = document.querySelector("#availabilityBadge");
-      badge.textContent = `${count} nearby riders · demo`;
-      for (let index = 0; index < Math.min(count, 5); index += 1) {
-        const latOffset = (Math.random() - 0.5) * 0.012;
-        const lonOffset = (Math.random() - 0.5) * 0.014;
-        L.marker([pickupPoint.lat + latOffset, pickupPoint.lon + lonOffset], {
-          icon: makeIcon("driver-pin", index % 2 ? "🛺" : "🏍️"),
+      drivers.forEach((driver) => {
+        const marker = L.marker([Number(driver.latitude), Number(driver.longitude)], {
+          icon: makeIcon("driver-pin", "🛺"),
           keyboard: false
-        }).addTo(driverLayer);
+        });
+        const popup = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = `${driver.display_name} · Auto`;
+        const area = document.createElement("div");
+        area.textContent = driver.service_area;
+        popup.append(name, area);
+        marker.bindPopup(popup).addTo(driverLayer);
+      });
+      availabilityBadge.textContent = drivers.length
+        ? `${drivers.length} autos online`
+        : "No autos online nearby";
+    }
+
+    async function refreshLiveDrivers() {
+      if (!supabaseClient) {
+        driverLayer.clearLayers();
+        availabilityBadge.textContent = "Driver network setup required";
+        return;
       }
+
+      const center = pickupPoint || initialPoint;
+      const latitudeRadius = 0.15;
+      const longitudeRadius = latitudeRadius / Math.max(Math.cos(center.lat * Math.PI / 180), 0.25);
+      const freshAfter = new Date(Date.now() - 90_000).toISOString();
+      const { data, error } = await supabaseClient
+        .from("live_driver_locations")
+        .select("display_name,service_area,latitude,longitude,updated_at")
+        .gte("latitude", center.lat - latitudeRadius)
+        .lte("latitude", center.lat + latitudeRadius)
+        .gte("longitude", center.lon - longitudeRadius)
+        .lte("longitude", center.lon + longitudeRadius)
+        .gt("updated_at", freshAfter)
+        .order("updated_at", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        availabilityBadge.textContent = "Driver network unavailable";
+        console.error("Could not load live drivers.", error);
+        return;
+      }
+      renderLiveDrivers(data || []);
     }
 
     function calculateFares(distanceKm) {
@@ -363,7 +493,7 @@
           paddingBottomRight
         });
         calculateFares(tripRoute.distance / 1000);
-        updateDemoAvailability();
+        await refreshLiveDrivers();
         setNotice("Route loaded. Fares use sample rates and are estimates, not Rapido quotes.");
       } catch (error) {
         console.error("Could not calculate the trip route.", error);
@@ -451,7 +581,7 @@
           pickup.value = pickupPoint.label;
           tripRoute = null;
           clearTrip();
-          updateDemoAvailability();
+          await refreshLiveDrivers();
           setNotice("Pickup updated from your device location.");
         } catch (error) {
           setNotice(`Location found, but address lookup failed: ${error.message}`);
@@ -461,22 +591,343 @@
       }, { enableHighAccuracy: true, timeout: 10000 });
     }
 
+    function setDriverMessage(message) {
+      driverMessage.textContent = message;
+    }
+
+    function setDriverPanelMode() {
+      const signedIn = Boolean(currentDriverSession);
+      driverRegistrationForm.hidden = signedIn || showingDriverLogin;
+      driverLoginForm.hidden = signedIn || !showingDriverLogin;
+      driverAuthToggle.hidden = signedIn;
+      driverDashboard.hidden = !signedIn;
+      driverAuthToggle.textContent = showingDriverLogin
+        ? "New to ZipRide? Register as a driver"
+        : "Already registered? Sign in";
+    }
+
+    async function loadDriverDashboard(session) {
+      const { data, error } = await supabaseClient
+        .from("driver_profiles")
+        .select("full_name,service_area")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Could not load the driver profile.", error);
+        setDriverMessage("Could not load your driver profile. Check the Supabase setup and try again.");
+        return;
+      }
+      if (!data) {
+        setDriverMessage("Your driver profile is not ready yet. Please sign out and register again.");
+        return;
+      }
+
+      currentDriverProfile = data;
+      document.querySelector("#driverAccountName").textContent = data.full_name;
+      const { data: location, error: locationError } = await supabaseClient
+        .from("live_driver_locations")
+        .select("updated_at")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (locationError) {
+        console.error("Could not check the driver's current online status.", locationError);
+        setDriverMessage("Your profile loaded, but online status could not be checked.");
+        return;
+      }
+      const isRecentlyOnline = location && Date.now() - Date.parse(location.updated_at) < 90_000;
+      driverState.textContent = isRecentlyOnline
+        ? "A recent approximate location is still public. Resume location sharing or go offline to remove it."
+        : "You are offline. Your location is not being shared.";
+      goOfflineButton.disabled = !isRecentlyOnline;
+      goOnlineButton.disabled = false;
+      goOnlineButton.textContent = "Go online";
+    }
+
+    async function renderDriverSession(session) {
+      if (!session && currentDriverSession && locationSharingEnabled) await goOffline();
+      currentDriverSession = session;
+      currentDriverProfile = null;
+      setDriverPanelMode();
+      if (session) await loadDriverDashboard(session);
+    }
+
+    async function handleDriverRegistration(event) {
+      event.preventDefault();
+      if (!supabaseClient) return;
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const values = new FormData(form);
+      submitButton.disabled = true;
+      setDriverMessage("Creating your driver account…");
+      try {
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: String(values.get("email")).trim(),
+          password: String(values.get("password")),
+          options: {
+            emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+            data: {
+              full_name: String(values.get("full_name")).trim(),
+              phone: String(values.get("phone")).trim(),
+              auto_registration: String(values.get("auto_registration")).trim().toUpperCase(),
+              service_area: String(values.get("service_area")).trim(),
+              zipride_driver: "true"
+            }
+          }
+        });
+        if (error) throw error;
+        if (data.session) {
+          form.reset();
+          await renderDriverSession(data.session);
+          setDriverMessage("Registration complete. Go online when you are ready to share your approximate location.");
+        } else {
+          setDriverMessage("Account created. Confirm your email, then sign in to finish setup.");
+        }
+      } catch (error) {
+        console.error("Driver registration failed.", error);
+        setDriverMessage(`Registration failed: ${error.message}`);
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    async function handleDriverLogin(event) {
+      event.preventDefault();
+      if (!supabaseClient) return;
+      const form = event.currentTarget;
+      const submitButton = form.querySelector('button[type="submit"]');
+      const values = new FormData(form);
+      submitButton.disabled = true;
+      setDriverMessage("Signing in…");
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: String(values.get("email")).trim(),
+          password: String(values.get("password"))
+        });
+        if (error) throw error;
+        form.reset();
+        await renderDriverSession(data.session);
+        setDriverMessage("Signed in. Choose Go online when you want to share your location.");
+      } catch (error) {
+        console.error("Driver sign-in failed.", error);
+        setDriverMessage(`Sign-in failed: ${error.message}`);
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    async function publishDriverLocation(position) {
+      if (!locationSharingEnabled || !supabaseClient || !currentDriverSession || !currentDriverProfile || locationWriteInProgress) return;
+      const latitude = Number(position.coords.latitude.toFixed(3));
+      const longitude = Number(position.coords.longitude.toFixed(3));
+      const cell = `${latitude},${longitude}`;
+      const now = Date.now();
+      if (cell === lastLocationCell && now - lastLocationWriteAt < 30_000) return;
+
+      locationWriteInProgress = true;
+      try {
+        const firstName = currentDriverProfile.full_name.trim().split(/\s+/)[0];
+        const request = supabaseClient
+          .from("live_driver_locations")
+          .upsert({
+            user_id: currentDriverSession.user.id,
+            display_name: firstName,
+            service_area: currentDriverProfile.service_area,
+            latitude,
+            longitude,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "user_id" });
+        const writePromise = Promise.resolve(request);
+        pendingLocationWrite = writePromise;
+        const { error } = await writePromise;
+        if (error) throw error;
+
+        lastLocationCell = cell;
+        lastLocationWriteAt = now;
+        goOfflineButton.disabled = false;
+        driverState.textContent = `Online. Approximate location updated at ${new Date(now).toLocaleTimeString()}.`;
+        setDriverMessage("Your first name, service area, and approximate location are visible on the public map.");
+        map.setView([latitude, longitude], 14);
+        await refreshLiveDrivers();
+      } catch (error) {
+        console.error("Could not publish the driver's approximate location.", error);
+        await goOffline(`Could not share your location: ${error.message}`);
+      } finally {
+        pendingLocationWrite = null;
+        locationWriteInProgress = false;
+      }
+    }
+
+    function stopLocationWatch() {
+      locationSharingEnabled = false;
+      if (locationWatchId !== null) {
+        navigator.geolocation.clearWatch(locationWatchId);
+        locationWatchId = null;
+      }
+      if (locationHeartbeatId !== null) {
+        window.clearInterval(locationHeartbeatId);
+        locationHeartbeatId = null;
+      }
+      latestDriverPosition = null;
+      goOnlineButton.disabled = false;
+      goOnlineButton.textContent = "Go online";
+    }
+
+    async function goOffline(completionMessage = "Location sharing is off.") {
+      stopLocationWatch();
+      if (!supabaseClient || !currentDriverSession) return true;
+      let locationRemoved = true;
+      try {
+        if (pendingLocationWrite) {
+          try {
+            await pendingLocationWrite;
+          } catch (error) {
+            console.error("The pending location update failed before going offline.", error);
+          }
+        }
+        const { error } = await supabaseClient
+          .from("live_driver_locations")
+          .delete()
+          .eq("user_id", currentDriverSession.user.id);
+        if (error) throw error;
+        lastLocationCell = "";
+        lastLocationWriteAt = 0;
+        driverState.textContent = "You are offline. Your shared location has been removed.";
+        goOfflineButton.disabled = true;
+        setDriverMessage(completionMessage);
+      } catch (error) {
+        locationRemoved = false;
+        console.error("Could not remove the driver's shared location.", error);
+        driverState.textContent = "Location sharing stopped on this device, but removal failed. The last location expires within 90 seconds.";
+        setDriverMessage(`Could not remove your location: ${error.message}`);
+      }
+      await refreshLiveDrivers();
+      return locationRemoved;
+    }
+
+    function goOnline() {
+      if (!supabaseClient || !currentDriverSession || !currentDriverProfile || locationWatchId !== null) return;
+      if (!navigator.geolocation) {
+        setDriverMessage("This browser does not support location access.");
+        return;
+      }
+
+      goOnlineButton.disabled = true;
+      goOnlineButton.textContent = "Requesting location…";
+      locationSharingEnabled = true;
+      setDriverMessage("Allow location access to share your approximate position.");
+      try {
+        locationWatchId = navigator.geolocation.watchPosition((position) => {
+          latestDriverPosition = position;
+          goOnlineButton.textContent = "Sharing location…";
+          void publishDriverLocation(position);
+          if (locationHeartbeatId === null) {
+            locationHeartbeatId = window.setInterval(() => {
+              if (latestDriverPosition) void publishDriverLocation(latestDriverPosition);
+            }, 30_000);
+          }
+        }, (error) => {
+          console.error("Driver location access failed.", error);
+          void goOffline(`Location access failed: ${error.message}`);
+        }, { enableHighAccuracy: false, maximumAge: 5000, timeout: 15_000 });
+      } catch (error) {
+        stopLocationWatch();
+        setDriverMessage(`Could not start location sharing: ${error.message}`);
+      }
+    }
+
+    async function initializeDriverNetwork() {
+      if (!supabaseClient) {
+        driverBackendNote.hidden = false;
+        driverBackendNote.textContent = "Driver registration and live availability are not connected yet. Configure the SUPABASE_URL and SUPABASE_ANON_KEY GitHub Actions secrets, then deploy again.";
+        driverRegistrationForm.querySelector('button[type="submit"]').disabled = true;
+        driverLoginForm.querySelector('button[type="submit"]').disabled = true;
+        goOnlineButton.disabled = true;
+        await refreshLiveDrivers();
+        return;
+      }
+
+      driverChannel = supabaseClient
+        .channel("zipride-live-driver-map")
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "live_driver_locations"
+        }, () => { void refreshLiveDrivers(); })
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            availabilityBadge.textContent = "Live updates reconnecting";
+          }
+        });
+      window.setInterval(() => { void refreshLiveDrivers(); }, 30_000);
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        window.setTimeout(() => { void renderDriverSession(session); }, 0);
+      });
+
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) {
+        console.error("Could not restore the driver session.", error);
+        setDriverMessage(`Could not restore your sign-in: ${error.message}`);
+      } else {
+        await renderDriverSession(data.session);
+      }
+      await refreshLiveDrivers();
+    }
+
     document.querySelector("#gpsButton").addEventListener("click", useCurrentLocation);
     document.querySelector("#locateButton").addEventListener("click", () => map.setView([pickupPoint.lat, pickupPoint.lon], 15));
     document.querySelector("#locationButton").addEventListener("click", () => map.setView([pickupPoint.lat, pickupPoint.lon], 15));
     document.querySelector("#profileButton").addEventListener("click", () => {
       setNotice("Guest demo profile. Sign-in is not connected.");
     });
+    document.querySelector("#closeDriverPanel").addEventListener("click", () => {
+      driverPanel.hidden = true;
+      document.querySelector('.nav-item[data-page="Drive"]').classList.remove("active");
+      document.querySelector('.nav-item[data-page="Home"]').classList.add("active");
+    });
+    driverPanel.addEventListener("click", (event) => {
+      if (event.target === driverPanel) document.querySelector("#closeDriverPanel").click();
+    });
+    document.querySelector("#driverAuthToggle").addEventListener("click", () => {
+      showingDriverLogin = !showingDriverLogin;
+      setDriverPanelMode();
+      setDriverMessage("");
+    });
+    driverRegistrationForm.addEventListener("submit", handleDriverRegistration);
+    driverLoginForm.addEventListener("submit", handleDriverLogin);
+    goOnlineButton.addEventListener("click", goOnline);
+    goOfflineButton.addEventListener("click", () => { void goOffline(); });
+    document.querySelector("#driverSignOutButton").addEventListener("click", async () => {
+      const locationRemoved = await goOffline();
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        console.error("Driver sign-out failed.", error);
+        setDriverMessage(`Sign-out failed: ${error.message}`);
+      } else if (locationRemoved) {
+        setDriverMessage("Signed out.");
+      } else {
+        setDriverMessage("Signed out, but the last location could not be removed and expires within 90 seconds.");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !driverPanel.hidden) document.querySelector("#closeDriverPanel").click();
+    });
     document.querySelectorAll(".nav-item").forEach((item) => {
       item.addEventListener("click", () => {
         document.querySelectorAll(".nav-item").forEach((navItem) => navItem.classList.toggle("active", navItem === item));
-        if (item.dataset.page !== "Home") setNotice(`${item.dataset.page} is a demo screen.`);
-        else setNotice("");
+        if (item.dataset.page === "Drive") {
+          driverPanel.hidden = false;
+          setNotice("");
+        } else {
+          driverPanel.hidden = true;
+          if (item.dataset.page !== "Home") setNotice(`${item.dataset.page} is a demo screen.`);
+          else setNotice("");
+        }
       });
     });
 
-    updateDemoAvailability();
-    setInterval(updateDemoAvailability, 30000);
+    void initializeDriverNetwork();
   </script>
 </body>
 </html>

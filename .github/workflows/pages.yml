@@ -26,9 +26,26 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Prepare site
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           mkdir site
           cp index.html site/index.html
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          config = {
+              "url": os.environ.get("SUPABASE_URL", ""),
+              "anonKey": os.environ.get("SUPABASE_ANON_KEY", ""),
+          }
+          Path("site/supabase-config.js").write_text(
+              "window.ZIPRIDE_SUPABASE = " + json.dumps(config) + ";\n",
+              encoding="utf-8",
+          )
+          PY
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
