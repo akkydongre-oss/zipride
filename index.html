@@ -247,13 +247,7 @@
       const cacheKey = query.trim().toLowerCase();
       if (geocodeCache.has(cacheKey)) return geocodeCache.get(cacheKey);
       await waitForGeocodeSlot();
-      const params = new URLSearchParams({
-        q: query.trim(),
-        format: "jsonv2",
-        addressdetails: "1",
-        limit: "1",
-        countrycodes: "in"
-      });
+      const params = `format=jsonv2&q=${encodeURIComponent(query.trim())}&limit=1&countrycodes=in&addressdetails=1`;
       const results = await fetchJson(`https://nominatim.openstreetmap.org/search?${params}`);
       if (!results.length) throw new Error(`Could not find “${query.trim()}”. Check the address and try again.`);
       const point = {
