@@ -29,13 +29,6 @@
     .leaflet-control-attribution { font-size: 9px !important; }
     .availability-badge { position: absolute; z-index: 1; right: 27px; bottom: 31px; padding: 10px 12px; border: 1px solid #fff; border-radius: 12px; background: #fffffff0; box-shadow: 0 3px 14px #15151520; color: #333; font-size: 10px; font-weight: 750; }
     .availability-badge::before { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #edac22; content: ""; }
-    .location-suggestions { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; left: 0; display: none; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 8px 24px #1112; }
-    .location-suggestions.visible { display: block; }
-    .location-suggestion { display: block; width: 100%; padding: 11px 14px; border: 0; border-bottom: 1px solid #f1f1f1; background: #fff; cursor: pointer; text-align: left; }
-    .location-suggestion:last-child { border-bottom: 0; }
-    .location-suggestion:hover, .location-suggestion:focus-visible { background: #fff9db; }
-    .suggestion-name { display: block; overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-    .suggestion-address { display: block; overflow: hidden; margin-top: 3px; color: #777; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .map-pin { display: grid; width: 36px; height: 36px; place-items: center; border: 3px solid white; border-radius: 50% 50% 50% 5px; background: var(--yellow); box-shadow: 0 2px 8px #1115; font-size: 17px; transform: rotate(-45deg); }
     .map-pin span { transform: rotate(45deg); }
     .map-pin.destination { border-radius: 50%; background: #202020; color: white; }
@@ -165,7 +158,6 @@
             <span class="route-icon destination" aria-hidden="true"></span>
             <input id="destination" type="text" placeholder="Enter destination" aria-label="Destination" autocomplete="off">
           </label>
-          <div class="location-suggestions" id="locationSuggestions" role="listbox" aria-label="Location suggestions"></div>
         </div>
         <div class="recent" aria-label="Popular destinations">
           <button class="recent-place" type="button" data-place="MG Road, Bengaluru"><span aria-hidden="true">◷</span> MG Road</button>
@@ -208,10 +200,9 @@
     const destination = document.querySelector("#destination");
     const bookButton = document.querySelector("#bookButton");
     const notice = document.querySelector("#notice");
-    const suggestions = document.querySelector("#locationSuggestions");
     const routeMeta = document.querySelector("#routeMeta");
     const rides = [...document.querySelectorAll(".ride")];
-    const initialPoint = { lat: 12.9784, lon: 77.6408, label: pickup.value };
+    const initialPoint = { lat: 12.9784, lon: 77.6408, label: pickup.value, query: pickup.value };
     const map = L.map("map", { zoomControl: false }).setView([initialPoint.lat, initialPoint.lon], 14);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -226,23 +217,11 @@
     let paymentMethod = "Cash";
     let isSearching = false;
     let isLoadingRoute = false;
-    let searchTimer;
-    let searchId = 0;
+    let lastGeocodeRequest = 0;
+    const geocodeCache = new Map();
 
     function setNotice(message) {
       notice.textContent = message;
-    }
-
-    function locationName(feature) {
-      const properties = feature.properties;
-      const primary = properties.name || properties.street || properties.locality || properties.city;
-      const area = properties.city || properties.locality || properties.district;
-      return [primary, area, properties.state].filter((value, index, values) => value && values.indexOf(value) === index).slice(0, 2).join(", ");
-    }
-
-    function featurePoint(feature) {
-      const [lon, lat] = feature.geometry.coordinates;
-      return { lat, lon, label: locationName(feature) };
     }
 
     async function fetchJson(url) {
@@ -251,51 +230,52 @@
       return response.json();
     }
 
-    async function searchLocations(query) {
-      const params = new URLSearchParams({ q: query, limit: "5", lat: "12.97", lon: "77.64", lang: "en" });
-      const data = await fetchJson(`https://photon.komoot.io/api/?${params}`);
-      return data.features;
+    async function waitForGeocodeSlot() {
+      const delay = Math.max(0, 1000 - (Date.now() - lastGeocodeRequest));
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      lastGeocodeRequest = Date.now();
     }
 
-    function hideSuggestions() {
-      suggestions.classList.remove("visible");
-      suggestions.replaceChildren();
+    function addressLabel(result) {
+      const address = result.address || {};
+      const primary = result.name || address.road || address.suburb || address.neighbourhood || result.display_name.split(",")[0];
+      const city = address.city || address.town || address.village || address.municipality;
+      return [primary, city].filter((value, index, values) => value && values.indexOf(value) === index).join(", ");
     }
 
-    function showSuggestions(features, input, id) {
-      if (!features.length) {
-        suggestions.innerHTML = '<div class="location-suggestion"><span class="suggestion-name">No matching places</span><span class="suggestion-address">Try a nearby landmark or area</span></div>';
-        suggestions.classList.add("visible");
-        return;
-      }
-      suggestions.replaceChildren(...features.map((feature) => {
-        const point = featurePoint(feature);
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "location-suggestion";
-        button.setAttribute("role", "option");
-        const name = document.createElement("span");
-        name.className = "suggestion-name";
-        name.textContent = point.label || "Unnamed place";
-        const address = document.createElement("span");
-        address.className = "suggestion-address";
-        address.textContent = [feature.properties.district, feature.properties.state].filter(Boolean).join(", ");
-        button.append(name, address);
-        button.addEventListener("mousedown", (event) => event.preventDefault());
-        button.addEventListener("click", () => {
-          if (id !== searchId) return;
-          input.value = point.label;
-          if (input === pickup) pickupPoint = point;
-          else destinationPoint = point;
-          hideSuggestions();
-          tripRoute = null;
-          clearTrip();
-          setNotice("");
-          if (pickupPoint && destinationPoint) calculateRoute();
-        });
-        return button;
-      }));
-      suggestions.classList.add("visible");
+    async function geocodeLocation(query) {
+      const cacheKey = query.trim().toLowerCase();
+      if (geocodeCache.has(cacheKey)) return geocodeCache.get(cacheKey);
+      await waitForGeocodeSlot();
+      const params = new URLSearchParams({
+        q: query.trim(),
+        format: "jsonv2",
+        addressdetails: "1",
+        limit: "1",
+        countrycodes: "in"
+      });
+      const results = await fetchJson(`https://nominatim.openstreetmap.org/search?${params}`);
+      if (!results.length) throw new Error(`Could not find “${query.trim()}”. Check the address and try again.`);
+      const point = {
+        lat: Number(results[0].lat),
+        lon: Number(results[0].lon),
+        label: addressLabel(results[0])
+      };
+      geocodeCache.set(cacheKey, point);
+      return point;
+    }
+
+    async function reverseGeocode(point) {
+      await waitForGeocodeSlot();
+      const params = new URLSearchParams({
+        lat: String(point.lat),
+        lon: String(point.lon),
+        format: "jsonv2",
+        addressdetails: "1",
+        zoom: "17"
+      });
+      const result = await fetchJson(`https://nominatim.openstreetmap.org/reverse?${params}`);
+      return { ...point, label: addressLabel(result) || result.display_name };
     }
 
     function clearTrip() {
@@ -358,9 +338,7 @@
 
     async function resolveLocation(input, currentPoint) {
       if (currentPoint && currentPoint.query === input.value.trim()) return currentPoint;
-      const matches = await searchLocations(input.value.trim());
-      if (!matches.length) throw new Error(`Could not find “${input.value.trim()}”. Choose a suggested result.`);
-      const point = featurePoint(matches[0]);
+      const point = await geocodeLocation(input.value.trim());
       input.value = point.label;
       return { ...point, query: point.label };
     }
@@ -404,55 +382,25 @@
       }
     }
 
-    function scheduleLocationSearch(input) {
-      const id = ++searchId;
-      clearTimeout(searchTimer);
-      const query = input.value.trim();
-      if (query.length < 3) {
-        hideSuggestions();
-        return;
-      }
-      searchTimer = setTimeout(async () => {
-        try {
-          const features = await searchLocations(query);
-          if (id === searchId) showSuggestions(features, input, id);
-        } catch (error) {
-          if (id === searchId) {
-            hideSuggestions();
-            setNotice(`Location search unavailable: ${error.message}`);
-          }
-        }
-      }, 350);
-    }
-
     [pickup, destination].forEach((input) => {
       input.addEventListener("input", () => {
         if (input === pickup) pickupPoint = null;
         else destinationPoint = null;
         tripRoute = null;
         clearTrip();
-        scheduleLocationSearch(input);
       });
       input.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") hideSuggestions();
         if (event.key === "Enter") {
           event.preventDefault();
-          const firstSuggestion = suggestions.querySelector(".location-suggestion[role='option']");
-          if (firstSuggestion) firstSuggestion.click();
-          else calculateRoute();
+          calculateRoute();
         }
       });
-    });
-
-    document.addEventListener("click", (event) => {
-      if (!event.target.closest(".route")) hideSuggestions();
     });
 
     document.querySelectorAll(".recent-place").forEach((button) => {
       button.addEventListener("click", async () => {
         destination.value = button.dataset.place;
         destinationPoint = null;
-        hideSuggestions();
         await calculateRoute();
       });
     });
@@ -504,15 +452,9 @@
         pickupPoint = { lat: coords.latitude, lon: coords.longitude };
         map.setView([pickupPoint.lat, pickupPoint.lon], 15);
         try {
-          const params = new URLSearchParams({ lat: String(pickupPoint.lat), lon: String(pickupPoint.lon), lang: "en" });
-          const result = await fetchJson(`https://photon.komoot.io/reverse?${params}`);
-          if (result.features.length) {
-            pickupPoint.label = locationName(result.features[0]);
-            pickupPoint.query = pickupPoint.label;
-            pickup.value = pickupPoint.label;
-          } else {
-            pickup.value = `${pickupPoint.lat.toFixed(5)}, ${pickupPoint.lon.toFixed(5)}`;
-          }
+          pickupPoint = await reverseGeocode(pickupPoint);
+          pickupPoint.query = pickupPoint.label;
+          pickup.value = pickupPoint.label;
           tripRoute = null;
           clearTrip();
           updateDemoAvailability();

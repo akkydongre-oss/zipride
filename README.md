@@ -5,7 +5,7 @@ A static ride-booking demo designed for GitHub Pages. It uses live public map, g
 ## Live data and demo behavior
 
 - Map tiles: OpenStreetMap, with attribution shown on the map.
-- Place search: Photon.
+- Place lookup: Nominatim, only on an explicit route request or device-location action. Requests are cached and spaced at least one second apart; the app does not use autocomplete.
 - Road routes and distance: OSRM's public demo routing service.
 - Fare cards: estimates from the route distance and the sample rates below; these are not operator quotes.
   - Bike: ₹20 base + ₹9/km
@@ -22,4 +22,4 @@ Open `index.html` in a browser with an internet connection. Browser geolocation 
 
 ## GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` publishes `index.html` to GitHub Pages after pushes to `main`. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+The workflow in `.github/workflows/pages.yml` publishes `index.html` to GitHub Pages after pushes to `main`. The repository's Pages source is configured to **GitHub Actions**.
